@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NNO Watcher</title>
+<style>
+  :root { color-scheme: light dark; --bg: light-dark(#f6f7f9, #111418); --card: light-dark(#fff, #1a1f26);
+          --line: light-dark(#e2e5ea, #2a313a); --muted: light-dark(#5b6472, #9aa4b2); --accent: light-dark(#0b62d6, #5aa2ff); }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, sans-serif; background: var(--bg); }
+  header { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: baseline; padding: 1rem 1.25rem .25rem; }
+  h1 { font-size: 1.25rem; margin: 0; }
+  #summary { font-variant-numeric: tabular-nums; color: var(--muted); }
+  header label { margin-inline-start: auto; }
+  .note { margin: .25rem 1.25rem .75rem; color: var(--muted); font-size: 13px; }
+  #status { color: #c0392b; font-weight: 600; }
+  .table-wrapper { margin: 0 1.25rem 1.25rem; overflow: auto; max-block-size: calc(100dvh - 9rem);
+                   background: var(--card); border: 1px solid var(--line); border-radius: 8px; container-type: inline-size; }
+  table { border-collapse: separate; border-spacing: 0; inline-size: 100%; }
+  caption { text-align: start; padding: .5rem .75rem; font-weight: 600; }
+  th, td { padding: .45rem .75rem; border-block-end: 1px solid var(--line); text-align: start; white-space: nowrap; }
+  thead { position: sticky; inset-block-start: 0; z-index: 1; background: var(--card); }
+  thead th { font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+  tbody th { position: sticky; inset-inline-start: 0; background: var(--card); font-weight: 500; }
+  .num { text-align: end; font-variant-numeric: tabular-nums; }
+  tbody tr:hover > * { background: light-dark(#eef4ff, #1e2a3a); }
+  #devices tbody tr { cursor: pointer; }
+  .name { all: unset; cursor: pointer; color: var(--accent); max-inline-size: 22ch; overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: bottom; }
+  .name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .live { font-weight: 600; }
+  @container (width < 640px) {
+    #devices, #devices tbody, #devices tr, #devices th, #devices td { display: block; }
+    #devices thead { display: none; }
+    #devices tr { border-block-end: 1px solid var(--line); padding-block: .25rem; }
+    #devices td { border: 0; padding-block: .1rem; text-align: start; }
+    #devices td::before { content: attr(data-label) ": "; color: var(--muted); }
+    #devices tbody th { position: static; border: 0; }
+  }
+  dialog { inline-size: min(760px, 94vw); max-block-size: 85dvh; padding: 0; border: 1px solid var(--line);
+           border-radius: 10px; background: var(--card); color: inherit; }
+  dialog:modal { overscroll-behavior: contain; }
+  dialog::backdrop { background: rgb(0 0 0 / .45); overflow: hidden; overscroll-behavior: contain; }
+  dialog[open] { display: flex; flex-direction: column; }
+  .dlg-head { display: flex; gap: 1rem; align-items: start; padding: 1rem 1.25rem .5rem; }
+  .dlg-head h1 { flex: 1; overflow-wrap: anywhere; }
+  .dlg-head p { margin: .25rem 0 0; color: var(--muted); font-size: 13px; }
+  .dlg-body { padding: 0 1.25rem 1.25rem; overflow: auto; }
+  input[type=search] { inline-size: 100%; padding: .45rem .6rem; margin-block-end: .5rem; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; font: inherit; }
+  #sites td:first-child { white-space: normal; overflow-wrap: anywhere; }
+  button.close { font: inherit; padding: .35rem .8rem; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+</style>
+</head>
+<body>
+<header>
+  <h1>NNO Watcher</h1>
+  <span id="summary">Loading…</span>
+  <span id="status" role="status"></span>
+  <label>Sort by
+    <select id="sort">
+      <option value="live">Live usage</option>
+      <option value="total">Total data</option>
+      <option value="ip">IP address</option>
+    </select>
+  </label>
+</header>
+<p class="note">Live usage and sites appear only for traffic that passes through this PC: this PC itself, and devices joined to this PC's Mobile Hotspot.
+  HTTPS hides the page, so you see the <em>site</em> (e.g. youtube.com); full addresses appear only for plain-HTTP sites.</p>
+
+<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="devices-caption">
+  <table id="devices">
+    <caption id="devices-caption">Devices on your network. Click one to see its sites.</caption>
+    <thead><tr>
+      <th scope="col">Device</th><th scope="col">Type</th><th scope="col">IP</th><th scope="col">MAC</th>
+      <th scope="col" class="num">↓ Now</th><th scope="col" class="num">↑ Now</th>
+      <th scope="col" class="num">Total</th><th scope="col" class="num">Sites</th><th scope="col">Last seen</th>
+    </tr></thead>
+    <tbody></tbody>
+  </table>
+</div>
+
+<template id="row"><tr>
+  <th scope="row"><button type="button" class="name"></button></th>
+  <td data-label="Type"></td><td data-label="IP"></td><td data-label="MAC"></td>
+  <td data-label="Down now" class="num live"></td><td data-label="Up now" class="num live"></td>
+  <td data-label="Total" class="num"></td><td data-label="Sites" class="num"></td><td data-label="Last seen"></td>
+</tr></template>
+
+<dialog id="detail" closedby="any" aria-labelledby="detail-title">
+  <div class="dlg-head">
+    <div style="flex:1">
+      <h1 id="detail-title"></h1>
+      <p id="detail-meta"></p>
+    </div>
+    <form method="dialog"><button class="close" autofocus>Close</button></form>
+  </div>
+  <div class="dlg-body">
+    <input type="search" id="filter" placeholder="Filter sites" aria-label="Filter sites">
+    <table id="sites">
+      <thead><tr><th scope="col">Site / URL</th><th scope="col">Seen via</th><th scope="col" class="num">Hits</th><th scope="col">Last</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p id="empty" hidden>No sites seen yet for this device. Sites appear when its traffic passes through this PC.</p>
+  </div>
+</dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const rows = new Map();
+const KIND = { DNS: 'DNS lookup', TLS: 'HTTPS', HTTP: 'HTTP (full URL)' };
+let devices = [], sites = [], openIp = null;
+
+const bytes = n => { const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (n >= 1024 && i < 4) { n /= 1024; i++; } return (i ? n.toFixed(1) : n) + ' ' + u[i]; };
+const ago = t => { const s = Math.max(0, Math.round(Date.now() / 1000 - t)); return s < 5 ? 'now' : s < 60 ? s + 's ago' : s < 3600 ? Math.floor(s / 60) + 'm ago' : Math.floor(s / 3600) + 'h ago'; };
+const ipNum = ip => ip.split('.').reduce((a, b) => a * 256 + +b, 0);
+const label = d => d.host || d.ip;
+
+async function getJSON(url) {
+  const r = await fetch(url, { cache: 'no-store' });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+async function tick() {
+  try { devices = await getJSON('/api/devices'); $('#status').textContent = ''; render(); }
+  catch { $('#status').textContent = 'Lost connection to NNO Watcher. Is it still running?'; }
+}
+
+function render() {
+  const by = $('#sort').value, tb = $('#devices tbody');
+  const cmp = by === 'live' ? (a, b) => (b.rateDown + b.rateUp) - (a.rateDown + a.rateUp) || ipNum(a.ip) - ipNum(b.ip)
+            : by === 'total' ? (a, b) => (b.down + b.up) - (a.down + a.up) || ipNum(a.ip) - ipNum(b.ip)
+            : (a, b) => ipNum(a.ip) - ipNum(b.ip);
+  devices.sort(cmp);
+  let down = 0, up = 0;
+  devices.forEach((d, i) => {
+    let tr = rows.get(d.ip);
+    if (!tr) {
+      tr = $('#row').content.firstElementChild.cloneNode(true);
+      tr.addEventListener('click', () => openDetail(d.ip));
+      rows.set(d.ip, tr);
+    }
+    if (d.type !== 'This PC') { down += d.rateDown; up += d.rateUp; }
+    tr.querySelector('.name').textContent = label(d);
+    tr.querySelector('.name').title = label(d);
+    const v = [d.type, d.ip, d.mac || '—', bytes(d.rateDown) + '/s', bytes(d.rateUp) + '/s', bytes(d.down + d.up), d.sites, ago(d.lastSeen)];
+    v.forEach((x, j) => { tr.cells[j + 1].textContent = x; });
+    if (tb.children[i] !== tr) tb.moveBefore ? tb.moveBefore(tr, tb.children[i] || null) : tb.insertBefore(tr, tb.children[i] || null);
+  });
+  $('#summary').textContent = `${devices.length} devices · ↓ ${bytes(down)}/s · ↑ ${bytes(up)}/s (other devices)`;
+}
+
+const dlg = $('#detail');
+async function openDetail(ip) {
+  openIp = ip; sites = []; $('#filter').value = '';
+  renderSites();
+  if (!dlg.open) dlg.showModal();
+  await loadSites();
+}
+dlg.addEventListener('close', () => { openIp = null; });
+
+async function loadSites() {
+  if (!openIp) return;
+  try { sites = await getJSON('/api/sites?ip=' + encodeURIComponent(openIp)); } catch { return; }
+  renderSites();
+}
+
+function renderSites() {
+  const d = devices.find(x => x.ip === openIp);
+  $('#detail-title').textContent = d ? label(d) : openIp;
+  $('#detail-meta').textContent = d ? `${d.type} · ${d.ip} · ${d.mac || 'MAC unknown'} · ↓ ${bytes(d.down)} ↑ ${bytes(d.up)} since start` : '';
+  const q = $('#filter').value.trim().toLowerCase(), tb = $('#sites tbody');
+  tb.replaceChildren();
+  for (const s of [...sites].sort((a, b) => b.last - a.last)) {
+    if (q && !s.name.includes(q)) continue;
+    const tr = tb.insertRow();
+    [s.name, KIND[s.kind] || s.kind, s.hits, ago(s.last)].forEach((v, j) => {
+      const c = tr.insertCell(); c.textContent = v; if (j === 2) c.className = 'num';
+    });
+  }
+  $('#empty').hidden = tb.rows.length > 0;
+}
+
+$('#filter').addEventListener('input', renderSites);
+$('#sort').addEventListener('change', render);
+setInterval(tick, 1000);
+setInterval(loadSites, 2000);
+tick();
+</script>
+</body>
+</html>
