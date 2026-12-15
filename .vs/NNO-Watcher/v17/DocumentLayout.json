@@ -3,8 +3,12 @@
   "WorkspaceRootPath": "C:\\Users\\ROG STRIX\\Documents\\GitHub\\NNO-Watcher\\",
   "Documents": [
     {
-      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\Users\\ROG STRIX\\Documents\\GitHub\\NNO-Watcher\\src\\nno-watcher.c||{3B902123-F8A7-4915-9F01-361F908088D0}",
-      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:src\\nno-watcher.c||{3B902123-F8A7-4915-9F01-361F908088D0}"
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\Users\\ROG STRIX\\Documents\\GitHub\\NNO-Watcher\\src\\nno-watcher.c||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:src\\nno-watcher.c||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\Users\\ROG STRIX\\Documents\\GitHub\\NNO-Watcher\\README.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:README.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
     }
   ],
   "DocumentGroupContainers": [
@@ -30,12 +34,24 @@
               "Title": "nno-watcher.c",
               "DocumentMoniker": "C:\\Users\\ROG STRIX\\Documents\\GitHub\\NNO-Watcher\\src\\nno-watcher.c",
               "RelativeDocumentMoniker": "src\\nno-watcher.c",
-              "ToolTip": "C:\\Users\\ROG STRIX\\Documents\\GitHub\\NNO-Watcher\\src\\nno-watcher.c*",
-              "RelativeToolTip": "src\\nno-watcher.c*",
-              "ViewState": "AgIAABIAAAAAAAAAAAAAACcAAAAaAAAAAAAAAA==",
+              "ToolTip": "C:\\Users\\ROG STRIX\\Documents\\GitHub\\NNO-Watcher\\src\\nno-watcher.c",
+              "RelativeToolTip": "src\\nno-watcher.c",
+              "ViewState": "AgIAAAAAAAAAAAAAAAASwC0FAAAAAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000423|",
-              "WhenOpened": "2026-12-11T12:08:46.477Z",
+              "WhenOpened": "2026-12-11T13:22:55.183Z",
               "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 1,
+              "Title": "README.md",
+              "DocumentMoniker": "C:\\Users\\ROG STRIX\\Documents\\GitHub\\NNO-Watcher\\README.md",
+              "RelativeDocumentMoniker": "README.md",
+              "ToolTip": "C:\\Users\\ROG STRIX\\Documents\\GitHub\\NNO-Watcher\\README.md",
+              "RelativeToolTip": "README.md",
+              "ViewState": "AgIAAA8AAAAAAAAAAAAAAD8AAAA+AAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-12-11T12:32:35.354Z"
             },
             {
               "$type": "Bookmark",

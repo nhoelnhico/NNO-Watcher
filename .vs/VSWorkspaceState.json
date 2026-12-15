@@ -1,7 +1,8 @@
 {
   "ExpandedNodes": [
     "",
-    "\\src"
+    "\\src",
+    "\\web"
   ],
   "SelectedNode": "\\src\\nno-watcher.c",
   "PreviewInSolutionExplorer": false

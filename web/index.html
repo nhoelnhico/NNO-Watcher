@@ -5,79 +5,186 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NNO Watcher</title>
 <style>
-  :root { color-scheme: light dark; --bg: light-dark(#f6f7f9, #111418); --card: light-dark(#fff, #1a1f26);
-          --line: light-dark(#e2e5ea, #2a313a); --muted: light-dark(#5b6472, #9aa4b2); --accent: light-dark(#0b62d6, #5aa2ff); }
+  :root {
+    color-scheme: light dark;
+    --plane: light-dark(#f9f9f9, #0b0b0b);
+    --surface: light-dark(#ffffff, #191919);
+    --ink: light-dark(#191919, #efefef);
+    --ink2: light-dark(#666666, #9c9c9c);
+    --grid: light-dark(#e7e7e7, #303030);
+    --axis: light-dark(#c2c2c2, #474747);
+    --ring: light-dark(rgba(11,11,11,.10), rgba(255,255,255,.10));
+    --link: light-dark(#1b64be, #519ced);
+    --s1: light-dark(#257de0, #338ced); /* Download: categorical slot 1 */
+    --s2: light-dark(#f47230, #e76624); /* Upload: categorical slot 2 */
+    --hover: light-dark(#eef4ff, #1e2a3a);
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 14px/1.45 system-ui, sans-serif; background: var(--bg); }
-  header { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: baseline; padding: 1rem 1.25rem .25rem; }
-  h1 { font-size: 1.25rem; margin: 0; }
-  #summary { font-variant-numeric: tabular-nums; color: var(--muted); }
-  header label { margin-inline-start: auto; }
-  .note { margin: .25rem 1.25rem .75rem; color: var(--muted); font-size: 13px; }
-  #status { color: #c0392b; font-weight: 600; }
-  .table-wrapper { margin: 0 1.25rem 1.25rem; overflow: auto; max-block-size: calc(100dvh - 9rem);
-                   background: var(--card); border: 1px solid var(--line); border-radius: 8px; container-type: inline-size; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--plane); color: var(--ink); }
+  main { padding: 0 1.25rem 1.25rem; transition: opacity .2s; }
+  body.stale main { opacity: .5; }
+
+  header { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; padding: 1rem 1.25rem .5rem; }
+  h1 { font-size: 1.25rem; margin: 0 .5rem 0 0; }
+  #status { color: #dc3c3d; font-weight: 600; }
+  .filters { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; inline-size: 100%; }
+  .search { flex: 1 1 280px; max-inline-size: 420px; position: relative; }
+  .search input { inline-size: 100%; padding: .5rem .75rem .5rem 2rem; border: 1px solid var(--axis); border-radius: 8px;
+                  background: var(--surface); color: inherit; font: inherit; }
+  .search::before { content: "⌕"; position: absolute; inset-inline-start: .65rem; inset-block-start: .3rem; font-size: 1.1rem; color: var(--ink2); pointer-events: none; }
+  select { font: inherit; padding: .45rem .5rem; border: 1px solid var(--axis); border-radius: 8px; background: var(--surface); color: inherit; }
+  .note { margin: 0 0 1rem; color: var(--ink2); font-size: 13px; max-inline-size: 110ch; }
+
+  .card { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .75rem; margin-block-end: .75rem; }
+  .tile { padding: .8rem 1rem; }
+  .tile .lbl { color: var(--ink2); font-size: 13px; }
+  .tile .val { font-size: 1.6rem; font-weight: 600; line-height: 1.2; }
+  .tile .sub { color: var(--ink2); font-size: 12px; }
+
+  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: .75rem; margin-block-end: .75rem; }
+  .chart-card { padding: .9rem 1rem; min-inline-size: 0; }
+  .chart-card h2 { font-size: 15px; margin: 0; }
+  .chart-card .subtitle { color: var(--ink2); font-size: 12px; margin: .1rem 0 .5rem; }
+  .legend { display: flex; gap: 1rem; font-size: 12px; color: var(--ink2); margin-block-end: .25rem; }
+  .key { display: inline-block; inline-size: 14px; block-size: 2px; border-radius: 1px; vertical-align: middle; margin-inline-end: .35rem; }
+  .key.s1 { background: var(--s1); } .key.s2 { background: var(--s2); }
+
+  .lc { position: relative; outline: none; }
+  .lc:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 4px; }
+  .lc svg { display: block; inline-size: 100%; block-size: auto; overflow: visible; }
+  .lc text { fill: var(--ink2); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .lc text.end { fill: var(--ink); font-weight: 600; }
+  .lc .gridline { stroke: var(--grid); stroke-width: 1; }
+  .lc .baseline { stroke: var(--axis); stroke-width: 1; }
+  .lc .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .lc .line.s1 { stroke: var(--s1); } .lc .line.s2 { stroke: var(--s2); }
+  .lc .area.s1 { fill: var(--s1); opacity: .1; }
+  .lc .dot { stroke: var(--surface); stroke-width: 2; }
+  .lc .dot.s1 { fill: var(--s1); } .lc .dot.s2 { fill: var(--s2); }
+  .lc .xhair { stroke: var(--axis); stroke-width: 1; }
+  .tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--ring); border-radius: 8px;
+         box-shadow: 0 4px 16px rgb(0 0 0 / .12); padding: .4rem .6rem; font-size: 12px; white-space: nowrap; z-index: 2; }
+  .tip .when { color: var(--ink2); margin-block-end: .15rem; }
+  .tip strong { font-weight: 600; margin-inline-end: .35rem; }
+  .tip span.name { color: var(--ink2); }
+  details.tv { margin-block-start: .4rem; font-size: 12px; color: var(--ink2); }
+  details.tv table { margin-block-start: .3rem; }
+
+  .bars { list-style: none; margin: .25rem 0 0; padding: 0; display: grid; gap: 2px; }
+  .bar { all: unset; box-sizing: border-box; display: grid; grid-template-columns: minmax(8ch, 34%) 1fr; gap: .75rem; align-items: center;
+         inline-size: 100%; padding: .3rem .25rem; border-radius: 6px; cursor: pointer; }
+  .bar:hover { background: var(--hover); }
+  .bar:focus-visible { outline: 2px solid var(--link); }
+  .bar .bname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--link); }
+  .bar .track { display: flex; align-items: center; gap: .4rem; min-inline-size: 0; }
+  .bar .fill { block-size: 16px; min-inline-size: 2px; background: var(--s1); border-radius: 0 4px 4px 0; flex: none; }
+  .bar:hover .fill { filter: brightness(1.12); }
+  .bar .bval { font-size: 12px; color: var(--ink); white-space: nowrap; }
+  .empty-chart { color: var(--ink2); font-size: 13px; padding: 1.5rem 0; text-align: center; }
+
+  .table-wrapper { overflow: auto; max-block-size: 70dvh; container-type: inline-size; }
   table { border-collapse: separate; border-spacing: 0; inline-size: 100%; }
-  caption { text-align: start; padding: .5rem .75rem; font-weight: 600; }
-  th, td { padding: .45rem .75rem; border-block-end: 1px solid var(--line); text-align: start; white-space: nowrap; }
-  thead { position: sticky; inset-block-start: 0; z-index: 1; background: var(--card); }
-  thead th { font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
-  tbody th { position: sticky; inset-inline-start: 0; background: var(--card); font-weight: 500; }
+  caption { text-align: start; padding: .6rem .75rem; font-weight: 600; }
+  caption .count { color: var(--ink2); font-weight: 400; margin-inline-start: .5rem; }
+  th, td { padding: .45rem .75rem; border-block-end: 1px solid var(--grid); text-align: start; white-space: nowrap; }
+  thead { position: sticky; inset-block-start: 0; z-index: 1; background: var(--surface); }
+  thead th { font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--ink2); }
+  tbody th { position: sticky; inset-inline-start: 0; background: var(--surface); font-weight: 500; }
   .num { text-align: end; font-variant-numeric: tabular-nums; }
-  tbody tr:hover > * { background: light-dark(#eef4ff, #1e2a3a); }
   #devices tbody tr { cursor: pointer; }
-  .name { all: unset; cursor: pointer; color: var(--accent); max-inline-size: 22ch; overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: bottom; }
-  .name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #devices tbody tr:hover > * { background: var(--hover); }
+  .name { all: unset; cursor: pointer; color: var(--link); max-inline-size: 24ch; overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: bottom; }
+  .name:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
   .live { font-weight: 600; }
+  #nomatch { padding: 1rem .75rem; color: var(--ink2); margin: 0; }
   @container (width < 640px) {
     #devices, #devices tbody, #devices tr, #devices th, #devices td { display: block; }
     #devices thead { display: none; }
-    #devices tr { border-block-end: 1px solid var(--line); padding-block: .25rem; }
+    #devices tr { border-block-end: 1px solid var(--grid); padding-block: .25rem; }
+    #devices tr[hidden] { display: none; }
     #devices td { border: 0; padding-block: .1rem; text-align: start; }
-    #devices td::before { content: attr(data-label) ": "; color: var(--muted); }
+    #devices td::before { content: attr(data-label) ": "; color: var(--ink2); }
     #devices tbody th { position: static; border: 0; }
   }
-  dialog { inline-size: min(760px, 94vw); max-block-size: 85dvh; padding: 0; border: 1px solid var(--line);
-           border-radius: 10px; background: var(--card); color: inherit; }
+
+  dialog { inline-size: min(820px, 94vw); max-block-size: 90dvh; padding: 0; border: 1px solid var(--ring);
+           border-radius: 12px; background: var(--surface); color: inherit; }
   dialog:modal { overscroll-behavior: contain; }
   dialog::backdrop { background: rgb(0 0 0 / .45); overflow: hidden; overscroll-behavior: contain; }
   dialog[open] { display: flex; flex-direction: column; }
   .dlg-head { display: flex; gap: 1rem; align-items: start; padding: 1rem 1.25rem .5rem; }
-  .dlg-head h1 { flex: 1; overflow-wrap: anywhere; }
-  .dlg-head p { margin: .25rem 0 0; color: var(--muted); font-size: 13px; }
+  .dlg-head > div { flex: 1; min-inline-size: 0; }
+  .dlg-head h1 { overflow-wrap: anywhere; }
+  .dlg-head p { margin: .25rem 0 0; color: var(--ink2); font-size: 13px; }
   .dlg-body { padding: 0 1.25rem 1.25rem; overflow: auto; }
-  input[type=search] { inline-size: 100%; padding: .45rem .6rem; margin-block-end: .5rem; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; font: inherit; }
+  .dlg-body h2 { font-size: 14px; margin: .75rem 0 .25rem; }
+  #filter { inline-size: 100%; padding: .45rem .6rem; margin-block: .25rem .5rem; border: 1px solid var(--axis); border-radius: 6px; background: transparent; color: inherit; font: inherit; }
   #sites td:first-child { white-space: normal; overflow-wrap: anywhere; }
-  button.close { font: inherit; padding: .35rem .8rem; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+  button.close { font: inherit; padding: .35rem .8rem; border: 1px solid var(--axis); border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
 </style>
 </head>
 <body>
 <header>
   <h1>NNO Watcher</h1>
-  <span id="summary">Loading…</span>
   <span id="status" role="status"></span>
-  <label>Sort by
-    <select id="sort">
-      <option value="live">Live usage</option>
-      <option value="total">Total data</option>
-      <option value="ip">IP address</option>
-    </select>
-  </label>
+  <div class="filters">
+    <div class="search">
+      <input type="search" id="q" placeholder="Search name, IP or MAC" aria-label="Search devices by name, IP or MAC" autocomplete="off">
+    </div>
+    <label>Sort by
+      <select id="sort">
+        <option value="live">Live usage</option>
+        <option value="total">Total data</option>
+        <option value="ip">IP address</option>
+      </select>
+    </label>
+  </div>
 </header>
-<p class="note">Live usage and sites appear only for traffic that passes through this PC: this PC itself, and devices joined to this PC's Mobile Hotspot.
-  HTTPS hides the page, so you see the <em>site</em> (e.g. youtube.com); full addresses appear only for plain-HTTP sites.</p>
 
-<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="devices-caption">
-  <table id="devices">
-    <caption id="devices-caption">Devices on your network. Click one to see its sites.</caption>
-    <thead><tr>
-      <th scope="col">Device</th><th scope="col">Type</th><th scope="col">IP</th><th scope="col">MAC</th>
-      <th scope="col" class="num">↓ Now</th><th scope="col" class="num">↑ Now</th>
-      <th scope="col" class="num">Total</th><th scope="col" class="num">Sites</th><th scope="col">Last seen</th>
-    </tr></thead>
-    <tbody></tbody>
-  </table>
-</div>
+<main>
+  <p class="note">The search filters everything on this page. <strong>Sites</strong> appear for every device when DNS mode is on
+    (the router hands out this PC as its DNS server); otherwise only for this PC. <strong>Live usage</strong> is only visible for traffic
+    that passes through this PC. HTTPS hides the page, so you see the <em>site</em> (e.g. youtube.com).</p>
+
+  <section class="tiles" aria-label="Summary">
+    <div class="card tile"><div class="lbl">Devices online</div><div class="val" id="t-online">–</div><div class="sub" id="t-online-sub"></div></div>
+    <div class="card tile"><div class="lbl">Download now</div><div class="val" id="t-down">–</div><div class="sub">all matching devices</div></div>
+    <div class="card tile"><div class="lbl">Upload now</div><div class="val" id="t-up">–</div><div class="sub">all matching devices</div></div>
+    <div class="card tile"><div class="lbl">Data used</div><div class="val" id="t-used">–</div><div class="sub">since NNO Watcher started</div></div>
+  </section>
+
+  <section class="charts">
+    <div class="card chart-card">
+      <h2>Network speed</h2>
+      <p class="subtitle">Last 2 minutes, matching devices combined</p>
+      <div class="legend"><span><span class="key s1"></span>Download</span><span><span class="key s2"></span>Upload</span></div>
+      <div id="netChart" class="lc" tabindex="0" aria-label="Network speed chart. Use left and right arrow keys to read values."></div>
+      <details class="tv" id="netTv"><summary>Show as table</summary>
+        <table><thead><tr><th scope="col">When</th><th scope="col" class="num">Download</th><th scope="col" class="num">Upload</th></tr></thead><tbody></tbody></table>
+      </details>
+    </div>
+    <div class="card chart-card">
+      <h2>Top devices by data used</h2>
+      <p class="subtitle">Download + upload since start. Click a bar for details.</p>
+      <ol class="bars" id="bars"></ol>
+      <p class="empty-chart" id="bars-empty" hidden>No traffic seen yet.</p>
+    </div>
+  </section>
+
+  <div class="card table-wrapper" tabindex="0" role="region" aria-labelledby="devices-caption">
+    <table id="devices">
+      <caption id="devices-caption">Devices <span class="count" id="count"></span></caption>
+      <thead><tr>
+        <th scope="col">Device</th><th scope="col">Type</th><th scope="col">IP</th><th scope="col">MAC</th>
+        <th scope="col" class="num">↓ Now</th><th scope="col" class="num">↑ Now</th>
+        <th scope="col" class="num">Total</th><th scope="col" class="num">Sites</th><th scope="col">Last seen</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+    <p id="nomatch" hidden>No device matches your search.</p>
+  </div>
+</main>
 
 <template id="row"><tr>
   <th scope="row"><button type="button" class="name"></button></th>
@@ -88,13 +195,17 @@
 
 <dialog id="detail" closedby="any" aria-labelledby="detail-title">
   <div class="dlg-head">
-    <div style="flex:1">
+    <div>
       <h1 id="detail-title"></h1>
       <p id="detail-meta"></p>
     </div>
     <form method="dialog"><button class="close" autofocus>Close</button></form>
   </div>
   <div class="dlg-body">
+    <h2>Speed, last 2 minutes</h2>
+    <div class="legend"><span><span class="key s1"></span>Download</span><span><span class="key s2"></span>Upload</span></div>
+    <div id="devChart" class="lc" tabindex="0" aria-label="Device speed chart. Use left and right arrow keys to read values."></div>
+    <h2>Sites</h2>
     <input type="search" id="filter" placeholder="Filter sites" aria-label="Filter sites">
     <table id="sites">
       <thead><tr><th scope="col">Site / URL</th><th scope="col">Seen via</th><th scope="col" class="num">Hits</th><th scope="col">Last</th></tr></thead>
@@ -108,12 +219,17 @@
 const $ = s => document.querySelector(s);
 const rows = new Map();
 const KIND = { DNS: 'DNS lookup', TLS: 'HTTPS', HTTP: 'HTTP (full URL)' };
+const WIN = 120;             // seconds of history kept in the page
+const hist = [];             // one entry per second: Map ip -> [down, up] bytes/s
 let devices = [], sites = [], openIp = null;
 
 const bytes = n => { const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (n >= 1024 && i < 4) { n /= 1024; i++; } return (i ? n.toFixed(1) : n) + ' ' + u[i]; };
+const rate = n => bytes(n) + '/s';
 const ago = t => { const s = Math.max(0, Math.round(Date.now() / 1000 - t)); return s < 5 ? 'now' : s < 60 ? s + 's ago' : s < 3600 ? Math.floor(s / 60) + 'm ago' : Math.floor(s / 3600) + 'h ago'; };
+const secsAgo = s => s === 0 ? 'now' : s + 's ago';
 const ipNum = ip => ip.split('.').reduce((a, b) => a * 256 + +b, 0);
 const label = d => d.host || d.ip;
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 async function getJSON(url) {
   const r = await fetch(url, { cache: 'no-store' });
@@ -122,17 +238,42 @@ async function getJSON(url) {
 }
 
 async function tick() {
-  try { devices = await getJSON('/api/devices'); $('#status').textContent = ''; render(); }
-  catch { $('#status').textContent = 'Lost connection to NNO Watcher. Is it still running?'; }
+  try { devices = await getJSON('/api/devices'); }
+  catch { $('#status').textContent = 'Lost connection to NNO Watcher. Is it still running?'; document.body.classList.add('stale'); return; }
+  $('#status').textContent = '';
+  document.body.classList.remove('stale');
+  hist.push(new Map(devices.map(d => [d.ip, [d.rateDown, d.rateUp]])));
+  if (hist.length > WIN) hist.shift();
+  render(); // outside the try: a page bug must show in the console, not pose as a lost connection
 }
 
+/* ---------- Search ---------- */
+function matches(d, q) {
+  if (!q) return true;
+  return [label(d), d.host, d.ip, d.mac, d.mac.replaceAll(':', '-'), d.type].join(' ').toLowerCase().includes(q);
+}
+
+/* ---------- Render everything from the current slice ---------- */
 function render() {
+  const q = $('#q').value.trim().toLowerCase();
+  const shown = devices.filter(d => matches(d, q));
+  const ips = new Set(shown.map(d => d.ip));
+  renderTable(q);
+  renderTiles(shown);
+  const series = sumSeries(ips);
+  lineChart($('#netChart'), series);
+  renderTableView(series);
+  renderBars(shown);
+  if (openIp) { lineChart($('#devChart'), sumSeries(new Set([openIp]))); renderMeta(); }
+}
+
+function renderTable(q) {
   const by = $('#sort').value, tb = $('#devices tbody');
   const cmp = by === 'live' ? (a, b) => (b.rateDown + b.rateUp) - (a.rateDown + a.rateUp) || ipNum(a.ip) - ipNum(b.ip)
             : by === 'total' ? (a, b) => (b.down + b.up) - (a.down + a.up) || ipNum(a.ip) - ipNum(b.ip)
             : (a, b) => ipNum(a.ip) - ipNum(b.ip);
   devices.sort(cmp);
-  let down = 0, up = 0;
+  let visible = 0;
   devices.forEach((d, i) => {
     let tr = rows.get(d.ip);
     if (!tr) {
@@ -140,21 +281,174 @@ function render() {
       tr.addEventListener('click', () => openDetail(d.ip));
       rows.set(d.ip, tr);
     }
-    if (d.type !== 'This PC') { down += d.rateDown; up += d.rateUp; }
+    tr.hidden = !matches(d, q);
+    if (!tr.hidden) visible++;
     tr.querySelector('.name').textContent = label(d);
     tr.querySelector('.name').title = label(d);
-    const v = [d.type, d.ip, d.mac || '—', bytes(d.rateDown) + '/s', bytes(d.rateUp) + '/s', bytes(d.down + d.up), d.sites, ago(d.lastSeen)];
+    const v = [d.type, d.ip, d.mac || '—', rate(d.rateDown), rate(d.rateUp), bytes(d.down + d.up), d.sites, ago(d.lastSeen)];
     v.forEach((x, j) => { tr.cells[j + 1].textContent = x; });
-    if (tb.children[i] !== tr) tb.moveBefore ? tb.moveBefore(tr, tb.children[i] || null) : tb.insertBefore(tr, tb.children[i] || null);
+    // moveBefore keeps keyboard focus on a row while it re-sorts, but only works on rows already in the table
+    if (tb.children[i] !== tr) (tr.isConnected && tb.moveBefore ? tb.moveBefore(tr, tb.children[i] || null) : tb.insertBefore(tr, tb.children[i] || null));
   });
-  $('#summary').textContent = `${devices.length} devices · ↓ ${bytes(down)}/s · ↑ ${bytes(up)}/s (other devices)`;
+  $('#count').textContent = q ? `showing ${visible} of ${devices.length}` : `${devices.length} found`;
+  $('#nomatch').hidden = visible > 0 || !devices.length;
 }
 
+function renderTiles(shown) {
+  const now = Date.now() / 1000;
+  const online = shown.filter(d => now - d.lastSeen < 120).length;
+  const sum = f => shown.reduce((a, d) => a + f(d), 0);
+  $('#t-online').textContent = online;
+  $('#t-online-sub').textContent = `of ${shown.length} seen · active in last 2 min`;
+  $('#t-down').textContent = rate(sum(d => d.rateDown));
+  $('#t-up').textContent = rate(sum(d => d.rateUp));
+  $('#t-used').textContent = bytes(sum(d => d.down + d.up));
+}
+
+function sumSeries(ips) {
+  const down = [], up = [];
+  for (const m of hist) {
+    let a = 0, b = 0;
+    for (const ip of ips) { const v = m.get(ip); if (v) { a += v[0]; b += v[1]; } }
+    down.push(a); up.push(b);
+  }
+  return [{ name: 'Download', cls: 's1', arrow: '↓', values: down }, { name: 'Upload', cls: 's2', arrow: '↑', values: up }];
+}
+
+/* ---------- Line chart (SVG, hand-drawn: no library, works offline) ---------- */
+function niceScale(maxBytes) {
+  const units = ['B/s', 'KB/s', 'MB/s', 'GB/s'];
+  let v = Math.max(maxBytes, 1024), k = 0;
+  while (v >= 1024 && k < 3) { v /= 1024; k++; }
+  const raw = v / 4, p = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * p).find(s => s >= raw);
+  const u = 1024 ** k;
+  return { max: step * 4 * u, ticks: [0, 1, 2, 3, 4].map(i => ({ v: i * step * u, text: i ? `${+(i * step).toFixed(2)} ${units[k]}` : '0' })) };
+}
+
+function lineChart(box, series) {
+  const n = series[0].values.length;
+  const W = Math.max(300, box.clientWidth || 600), H = 210, L = 70, R = 96, T = 10, B = 24;
+  const sc = niceScale(Math.max(0, ...series.flatMap(s => s.values)));
+  const x = i => L + (W - L - R) * (WIN - n + i) / (WIN - 1);
+  const y = v => T + (H - T - B) * (1 - v / sc.max);
+  // Everything in this SVG string is numbers or fixed text, never data from the network.
+  let s = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">`;
+  for (const t of sc.ticks) {
+    s += `<line class="${t.v ? 'gridline' : 'baseline'}" x1="${L}" x2="${W - R}" y1="${y(t.v)}" y2="${y(t.v)}"/>`;
+    s += `<text x="${L - 8}" y="${y(t.v) + 4}" text-anchor="end">${t.text}</text>`;
+  }
+  [['2 min ago', L, 'start'], ['1 min ago', (L + W - R) / 2, 'middle'], ['now', W - R, 'end']]
+    .forEach(([t, xx, a]) => { s += `<text x="${xx}" y="${H - 6}" text-anchor="${a}">${t}</text>`; });
+  if (n >= 2) {
+    const pts = vals => vals.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' L');
+    s += `<path class="area s1" d="M${x(0)},${y(0)} L${pts(series[0].values)} L${x(n - 1)},${y(0)} Z"/>`;
+    for (const se of series) s += `<path class="line ${se.cls}" d="M${pts(se.values)}"/>`;
+    const ends = series.map(se => ({ se, yy: y(se.values[n - 1]) }));
+    const collide = Math.abs(ends[0].yy - ends[1].yy) < 14; // labels would overlap: legend + tooltip carry it instead
+    for (const { se, yy } of ends) {
+      s += `<circle class="dot ${se.cls}" cx="${x(n - 1)}" cy="${yy}" r="4"/>`;
+      if (!collide) s += `<text class="end" x="${x(n - 1) + 9}" y="${yy + 4}">${se.arrow} ${rate(se.values[n - 1])}</text>`;
+    }
+  } else {
+    s += `<text x="${(L + W - R) / 2}" y="${H / 2}" text-anchor="middle">Collecting data…</text>`;
+  }
+  s += `<line class="xhair" x1="0" x2="0" y1="${T}" y2="${H - B}" visibility="hidden"/></svg>`;
+  box.innerHTML = s;
+  box._c = { series, n, x, y, W };
+  if (!box._bound) bindHover(box);
+  showTip(box);
+}
+
+function bindHover(box) {
+  box._bound = true;
+  box._age = null; // seconds back from "now" the reader is looking at
+  const fromPointer = e => {
+    const { n, x, W } = box._c, r = box.getBoundingClientRect();
+    const px = (e.clientX - r.left) * (W / r.width);
+    let best = 0;
+    for (let i = 1; i < n; i++) if (Math.abs(x(i) - px) < Math.abs(x(best) - px)) best = i;
+    box._age = n - 1 - best;
+    showTip(box);
+  };
+  box.addEventListener('pointermove', fromPointer);
+  box.addEventListener('pointerleave', () => { box._age = null; showTip(box); });
+  box.addEventListener('focus', () => { box._age = 0; showTip(box); });
+  box.addEventListener('blur', () => { box._age = null; showTip(box); });
+  box.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const max = Math.max(0, box._c.n - 1);
+    box._age = Math.min(max, Math.max(0, (box._age ?? 0) + (e.key === 'ArrowLeft' ? 1 : -1)));
+    showTip(box);
+  });
+}
+
+function showTip(box) {
+  const { series, n, x, y, W } = box._c;
+  const xh = box.querySelector('.xhair');
+  box.querySelector('.tip')?.remove();
+  if (box._age == null || n < 1) return;
+  const age = Math.min(box._age, n - 1), i = n - 1 - age;
+  xh.setAttribute('x1', x(i)); xh.setAttribute('x2', x(i)); xh.setAttribute('visibility', 'visible');
+  const tip = el('div', 'tip');
+  tip.append(el('div', 'when', secsAgo(age)));
+  for (const se of series) {
+    const row = el('div');
+    row.append(el('span', 'key ' + se.cls), el('strong', null, rate(se.values[i])), el('span', 'name', se.name));
+    tip.append(row);
+  }
+  box.append(tip);
+  const scale = box.clientWidth / W, px = x(i) * scale;
+  const left = px + 12 + tip.offsetWidth > box.clientWidth ? px - 12 - tip.offsetWidth : px + 12;
+  tip.style.left = Math.max(0, left) + 'px';
+  tip.style.top = Math.max(0, y(Math.max(...series.map(s => s.values[i]))) * scale - 10) + 'px';
+}
+
+function renderTableView(series) {
+  const d = $('#netTv');
+  if (!d.open) return;
+  const tb = d.querySelector('tbody'), n = series[0].values.length;
+  tb.replaceChildren();
+  for (let age = 0; age < Math.min(10, n); age++) {
+    const tr = tb.insertRow(), i = n - 1 - age;
+    tr.insertCell().textContent = secsAgo(age);
+    for (const se of series) { const c = tr.insertCell(); c.className = 'num'; c.textContent = rate(se.values[i]); }
+  }
+}
+
+/* ---------- Top devices bar chart (single series: one hue, no legend) ---------- */
+function renderBars(shown) {
+  const top = shown.filter(d => d.down + d.up > 0).sort((a, b) => (b.down + b.up) - (a.down + a.up)).slice(0, 8);
+  const ol = $('#bars'), max = top.length ? top[0].down + top[0].up : 1;
+  while (ol.children.length > top.length) ol.lastElementChild.remove();
+  while (ol.children.length < top.length) {
+    const li = el('li'), b = el('button', 'bar'), tr = el('span', 'track');
+    b.type = 'button';
+    tr.append(el('span', 'fill'), el('span', 'bval'));
+    b.append(el('span', 'bname'), tr);
+    b.addEventListener('click', () => openDetail(b.dataset.ip));
+    li.append(b); ol.append(li);
+  }
+  top.forEach((d, i) => {   // reuse the same buttons each second so keyboard focus survives updates
+    const b = ol.children[i].firstElementChild, total = d.down + d.up;
+    b.dataset.ip = d.ip;
+    b.setAttribute('aria-label', `${label(d)}: ${bytes(total)}. Open details`);
+    b.querySelector('.bname').textContent = label(d);
+    b.querySelector('.bname').title = `${label(d)} (${d.ip})`;
+    b.querySelector('.fill').style.width = `calc((100% - 9ch) * ${total / max})`;
+    b.querySelector('.bval').textContent = bytes(total);
+  });
+  $('#bars-empty').hidden = top.length > 0;
+}
+
+/* ---------- Device detail ---------- */
 const dlg = $('#detail');
 async function openDetail(ip) {
   openIp = ip; sites = []; $('#filter').value = '';
   renderSites();
   if (!dlg.open) dlg.showModal();
+  lineChart($('#devChart'), sumSeries(new Set([ip])));
   await loadSites();
 }
 dlg.addEventListener('close', () => { openIp = null; });
@@ -165,10 +459,14 @@ async function loadSites() {
   renderSites();
 }
 
-function renderSites() {
+function renderMeta() {
   const d = devices.find(x => x.ip === openIp);
   $('#detail-title').textContent = d ? label(d) : openIp;
   $('#detail-meta').textContent = d ? `${d.type} · ${d.ip} · ${d.mac || 'MAC unknown'} · ↓ ${bytes(d.down)} ↑ ${bytes(d.up)} since start` : '';
+}
+
+function renderSites() {
+  renderMeta();
   const q = $('#filter').value.trim().toLowerCase(), tb = $('#sites tbody');
   tb.replaceChildren();
   for (const s of [...sites].sort((a, b) => b.last - a.last)) {
@@ -181,8 +479,10 @@ function renderSites() {
   $('#empty').hidden = tb.rows.length > 0;
 }
 
+$('#q').addEventListener('input', render);
 $('#filter').addEventListener('input', renderSites);
 $('#sort').addEventListener('change', render);
+$('#netTv').addEventListener('toggle', render);
 setInterval(tick, 1000);
 setInterval(loadSites, 2000);
 tick();
