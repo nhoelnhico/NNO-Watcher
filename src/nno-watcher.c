@@ -101,8 +101,8 @@ static Device *dev_get(uint32_t ip, int create) {
 /* ---------- History: hourly totals per device per site, saved as CSV ----------
  * Rows build up in memory for the current hour and are appended at the hour's end to
  *   history\YYYY-MM\<device>.csv   (device = MAC like dc-97-ba-c5-d9-65, or the IP if no MAC)
- * ponytail: plain CSV files, no database. A crash loses the current hour; Ctrl+C or closing the
- * window saves it. Delete old month folders by hand to free space. */
+ * ponytail: plain CSV files, no database. Saved every 10 min and at each hour, so a crash loses at most 10 min;
+ * Ctrl+C or closing the window saves too. Delete old month folders by hand to free space. */
 #define HIST_ROWS 32768
 #define HIST_SLOTS 65536
 #define HIST_HEADER "hour,device_id,ip,device,user,site,seen_via,download_bytes,upload_bytes,hits\n"
@@ -775,8 +775,10 @@ static DWORD WINAPI hist_thread(LPVOID unused) {
     (void)unused;
     for (;;) {
         Sleep(15000);
+        /* At each new hour, and every 10 min so a crash or power cut loses at most 10 min (rows of one hour add up). */
+        static ULONGLONG last = 0;
         AcquireSRWLockExclusive(&g_lock);
-        if (g_nhist && hour_start(time(NULL)) != g_hist_hour) hist_flush();
+        if (g_nhist && (hour_start(time(NULL)) != g_hist_hour || GetTickCount64() - last >= 600000)) { hist_flush(); last = GetTickCount64(); }
         ReleaseSRWLockExclusive(&g_lock);
     }
 }

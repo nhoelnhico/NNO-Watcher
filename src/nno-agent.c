@@ -36,7 +36,10 @@
 #define REG_PATH L"SOFTWARE\\NNO Watcher Agent"
 #define SESSION_NAME L"NNO Watcher Agent"
 #define REPORT_SECS 10
-#define MAX_PENDING (512 * 1024) /* report text kept while the host is unreachable */
+/* Report text kept while the host is unreachable (~1 hour of a busy laptop). Must stay under the
+ * host's 1 MB report limit, because it is sent as one report when the host is back.
+ * ponytail: appends text; merge into totals instead if laptops need to buffer for days. */
+#define MAX_PENDING (900 * 1024)
 
 /* Microsoft-Windows-DNS-Client and Microsoft-Windows-Kernel-Network */
 static const GUID DNS_CLIENT = {0x1c95126e, 0x7eea, 0x49a9, {0xa3, 0xfe, 0xa3, 0x78, 0xb0, 0x3d, 0xdb, 0x4d}};

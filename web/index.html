@@ -121,6 +121,14 @@
   .dlg-body h2 { font-size: 14px; margin: .75rem 0 .25rem; }
   #filter { inline-size: 100%; padding: .45rem .6rem; margin-block: .25rem .5rem; border: 1px solid var(--axis); border-radius: 6px; background: transparent; color: inherit; font: inherit; }
   #sites td:first-child { white-space: normal; overflow-wrap: anywhere; }
+  .export { display: flex; gap: .5rem; align-items: center; margin-inline-start: auto; }
+  .btn { display: inline-block; padding: .45rem .8rem; border: 1px solid var(--axis); border-radius: 8px; background: var(--surface);
+         color: var(--link); text-decoration: none; font: inherit; white-space: nowrap; }
+  .btn:hover { background: var(--hover); }
+  .btn:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+  .site-tools { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; margin-block: .25rem; }
+  .hint { font-weight: 400; color: var(--ink2); font-size: 12px; margin-inline-start: .35rem; }
+  #apps td:first-child { white-space: normal; overflow-wrap: anywhere; }
   button.close { font: inherit; padding: .35rem .8rem; border: 1px solid var(--axis); border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
 </style>
 </head>
@@ -130,7 +138,7 @@
   <span id="status" role="status"></span>
   <div class="filters">
     <div class="search">
-      <input type="search" id="q" placeholder="Search name, IP or MAC" aria-label="Search devices by name, IP or MAC" autocomplete="off">
+      <input type="search" id="q" placeholder="Search name, user, IP or MAC" aria-label="Search devices by name, user, IP or MAC" autocomplete="off">
     </div>
     <label>Sort by
       <select id="sort">
@@ -139,13 +147,22 @@
         <option value="ip">IP address</option>
       </select>
     </label>
+    <span class="export">
+      <label>History of all devices
+        <select id="exportDays">
+          <option value="1">Last 24 hours</option>
+          <option value="7" selected>Last 7 days</option>
+          <option value="30">Last 30 days</option>
+        </select>
+      </label>
+      <a class="btn" id="exportAll" href="/api/history.csv?days=7" download>Download CSV</a>
+    </span>
   </div>
 </header>
 
 <main>
-  <p class="note">The search filters everything on this page. <strong>Sites</strong> appear for every device when DNS mode is on
-    (the router hands out this PC as its DNS server); otherwise only for this PC. <strong>Live usage</strong> is only visible for traffic
-    that passes through this PC. HTTPS hides the page, so you see the <em>site</em> (e.g. youtube.com).</p>
+  <p class="note">The search filters everything on this page. <strong>Company laptops</strong> with the NNO Watcher Agent report their own usage per app and per site.
+    For other devices, sites appear when DNS mode is on, and live usage only for traffic that passes through this PC. HTTPS hides the page, so you see the <em>site</em> (e.g. youtube.com).</p>
 
   <section class="tiles" aria-label="Summary">
     <div class="card tile"><div class="lbl">Devices online</div><div class="val" id="t-online">–</div><div class="sub" id="t-online-sub"></div></div>
@@ -176,7 +193,7 @@
     <table id="devices">
       <caption id="devices-caption">Devices <span class="count" id="count"></span></caption>
       <thead><tr>
-        <th scope="col">Device</th><th scope="col">Type</th><th scope="col">IP</th><th scope="col">MAC</th>
+        <th scope="col">Device</th><th scope="col">User</th><th scope="col">Type</th><th scope="col">IP</th><th scope="col">MAC</th>
         <th scope="col" class="num">↓ Now</th><th scope="col" class="num">↑ Now</th>
         <th scope="col" class="num">Total</th><th scope="col" class="num">Sites</th><th scope="col">Last seen</th>
       </tr></thead>
@@ -188,7 +205,7 @@
 
 <template id="row"><tr>
   <th scope="row"><button type="button" class="name"></button></th>
-  <td data-label="Type"></td><td data-label="IP"></td><td data-label="MAC"></td>
+  <td data-label="User"></td><td data-label="Type"></td><td data-label="IP"></td><td data-label="MAC"></td>
   <td data-label="Down now" class="num live"></td><td data-label="Up now" class="num live"></td>
   <td data-label="Total" class="num"></td><td data-label="Sites" class="num"></td><td data-label="Last seen"></td>
 </tr></template>
@@ -205,20 +222,38 @@
     <h2>Speed, last 2 minutes</h2>
     <div class="legend"><span><span class="key s1"></span>Download</span><span><span class="key s2"></span>Upload</span></div>
     <div id="devChart" class="lc" tabindex="0" aria-label="Device speed chart. Use left and right arrow keys to read values."></div>
+    <section id="appsSec" hidden>
+      <h2>Apps using the network <span class="hint">since NNO Watcher started</span></h2>
+      <table id="apps">
+        <thead><tr><th scope="col">App</th><th scope="col" class="num">Download</th><th scope="col" class="num">Upload</th><th scope="col">Last</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
     <h2>Sites</h2>
+    <div class="site-tools">
+      <label>Show
+        <select id="range">
+          <option value="live">Live (since NNO Watcher started)</option>
+          <option value="1">History: last 24 hours</option>
+          <option value="7">History: last 7 days</option>
+          <option value="30">History: last 30 days</option>
+        </select>
+      </label>
+      <a class="btn" id="devCsv" href="#" download>Download CSV</a>
+    </div>
     <input type="search" id="filter" placeholder="Filter sites" aria-label="Filter sites">
     <table id="sites">
-      <thead><tr><th scope="col">Site / URL</th><th scope="col">Seen via</th><th scope="col" class="num">Hits</th><th scope="col">Last</th></tr></thead>
+      <thead><tr><th scope="col">Site / URL</th><th scope="col">Seen via</th><th scope="col" class="num">Data</th><th scope="col" class="num">Hits</th><th scope="col">Last</th></tr></thead>
       <tbody></tbody>
     </table>
-    <p id="empty" hidden>No sites seen yet for this device. Sites appear when its traffic passes through this PC.</p>
+    <p id="empty" hidden>No sites for this device in this period.</p>
   </div>
 </dialog>
 
 <script>
 const $ = s => document.querySelector(s);
 const rows = new Map();
-const KIND = { DNS: 'DNS lookup', TLS: 'HTTPS', HTTP: 'HTTP (full URL)' };
+const KIND = { DNS: 'DNS lookup', TLS: 'HTTPS', HTTP: 'HTTP (full URL)', AGT: 'Agent' };
 const WIN = 120;             // seconds of history kept in the page
 const hist = [];             // one entry per second: Map ip -> [down, up] bytes/s
 let devices = [], sites = [], openIp = null;
@@ -250,7 +285,7 @@ async function tick() {
 /* ---------- Search ---------- */
 function matches(d, q) {
   if (!q) return true;
-  return [label(d), d.host, d.ip, d.mac, d.mac.replaceAll(':', '-'), d.type].join(' ').toLowerCase().includes(q);
+  return [label(d), d.host, d.user, d.ip, d.mac, d.mac.replaceAll(':', '-'), d.type].join(' ').toLowerCase().includes(q);
 }
 
 /* ---------- Render everything from the current slice ---------- */
@@ -285,7 +320,7 @@ function renderTable(q) {
     if (!tr.hidden) visible++;
     tr.querySelector('.name').textContent = label(d);
     tr.querySelector('.name').title = label(d);
-    const v = [d.type, d.ip, d.mac || '—', rate(d.rateDown), rate(d.rateUp), bytes(d.down + d.up), d.sites, ago(d.lastSeen)];
+    const v = [d.user || '—', d.type, d.ip, d.mac || '—', rate(d.rateDown), rate(d.rateUp), bytes(d.down + d.up), d.sites, ago(d.lastSeen)];
     v.forEach((x, j) => { tr.cells[j + 1].textContent = x; });
     // moveBefore keeps keyboard focus on a row while it re-sorts, but only works on rows already in the table
     if (tb.children[i] !== tr) (tr.isConnected && tb.moveBefore ? tb.moveBefore(tr, tb.children[i] || null) : tb.insertBefore(tr, tb.children[i] || null));
@@ -444,41 +479,72 @@ function renderBars(shown) {
 
 /* ---------- Device detail ---------- */
 const dlg = $('#detail');
+let apps = [], histAt = 0;
+const rangeDays = () => $('#range').value; // 'live' or a number of days
+
 async function openDetail(ip) {
-  openIp = ip; sites = []; $('#filter').value = '';
-  renderSites();
+  openIp = ip; sites = []; apps = []; histAt = 0;
+  $('#filter').value = ''; $('#range').value = 'live';
+  renderSites(); renderApps();
   if (!dlg.open) dlg.showModal();
   lineChart($('#devChart'), sumSeries(new Set([ip])));
   await loadSites();
 }
 dlg.addEventListener('close', () => { openIp = null; });
 
-async function loadSites() {
+// Live lists refresh every 2 s; saved history only every 30 s or when the range changes (it reads files).
+async function loadSites(force) {
   if (!openIp) return;
-  try { sites = await getJSON('/api/sites?ip=' + encodeURIComponent(openIp)); } catch { return; }
-  renderSites();
+  const r = rangeDays(), ip = encodeURIComponent(openIp);
+  $('#devCsv').href = `/api/history.csv?ip=${ip}&days=${r === 'live' ? 1 : r}`;
+  try {
+    if (r === 'live') {
+      [sites, apps] = await Promise.all([getJSON('/api/sites?ip=' + ip), getJSON('/api/apps?ip=' + ip)]);
+      sites = sites.map(s => ({ name: s.name, via: KIND[s.kind] || s.kind, data: s.down + s.up, hits: s.hits, last: ago(s.last) }));
+    } else {
+      if (!force && Date.now() - histAt < 30000) return;
+      histAt = Date.now();
+      sites = (await getJSON(`/api/history?ip=${ip}&days=${r}`)).map(s => ({ name: s.name, via: s.via, data: s.down + s.up, hits: s.hits, last: s.last }));
+    }
+  } catch { return; }
+  renderSites(); renderApps();
 }
 
 function renderMeta() {
   const d = devices.find(x => x.ip === openIp);
   $('#detail-title').textContent = d ? label(d) : openIp;
-  $('#detail-meta').textContent = d ? `${d.type} · ${d.ip} · ${d.mac || 'MAC unknown'} · ↓ ${bytes(d.down)} ↑ ${bytes(d.up)} since start` : '';
+  if (!d) { $('#detail-meta').textContent = ''; return; }
+  const parts = [d.type, d.user, d.ip, d.mac || 'MAC unknown', `↓ ${bytes(d.down)} ↑ ${bytes(d.up)} since start`];
+  if (d.agentSeen) parts.push('agent reported ' + ago(d.agentSeen));
+  $('#detail-meta').textContent = parts.filter(Boolean).join(' · ');
+}
+
+function renderApps() {
+  const tb = $('#apps tbody');
+  tb.replaceChildren();
+  for (const a of [...apps].sort((x, y) => (y.down + y.up) - (x.down + x.up)).slice(0, 15)) {
+    const tr = tb.insertRow();
+    [a.name, bytes(a.down), bytes(a.up), ago(a.last)].forEach((v, j) => { const c = tr.insertCell(); c.textContent = v; if (j === 1 || j === 2) c.className = 'num'; });
+  }
+  $('#appsSec').hidden = !apps.length;
 }
 
 function renderSites() {
   renderMeta();
   const q = $('#filter').value.trim().toLowerCase(), tb = $('#sites tbody');
   tb.replaceChildren();
-  for (const s of [...sites].sort((a, b) => b.last - a.last)) {
+  for (const s of [...sites].sort((a, b) => b.data - a.data || b.hits - a.hits)) {
     if (q && !s.name.includes(q)) continue;
     const tr = tb.insertRow();
-    [s.name, KIND[s.kind] || s.kind, s.hits, ago(s.last)].forEach((v, j) => {
-      const c = tr.insertCell(); c.textContent = v; if (j === 2) c.className = 'num';
+    [s.name, s.via, s.data ? bytes(s.data) : '—', s.hits, s.last].forEach((v, j) => {
+      const c = tr.insertCell(); c.textContent = v; if (j === 2 || j === 3) c.className = 'num';
     });
   }
   $('#empty').hidden = tb.rows.length > 0;
 }
 
+$('#range').addEventListener('change', () => loadSites(true));
+$('#exportDays').addEventListener('change', e => { $('#exportAll').href = '/api/history.csv?days=' + e.target.value; });
 $('#q').addEventListener('input', render);
 $('#filter').addEventListener('input', renderSites);
 $('#sort').addEventListener('change', render);
